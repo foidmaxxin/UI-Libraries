@@ -752,48 +752,66 @@ end)
         end
 
         function Tab:AddUpdateLabel(config)
-            local style = config.Style or 1
-            local color = style == 1 and Color3.fromRGB(200, 200, 220)
-                or (style == 2 and Color3.fromRGB(100, 150, 255)
-                or Color3.fromRGB(255, 150, 150))
             local interval = config.Interval or 1
 
-            local element = CreateElement("UpdateLabel", 20)
+            -- Matches AddParagraph layout: auto-resizes with content
+            local element = CreateElement("UpdateLabel", 60)
+            element.AutomaticSize = Enum.AutomaticSize.Y
             element.LayoutOrder = nextOrder()
             element.Parent = TabContent
 
-            local label = Instance.new("TextLabel")
-            label.Name = "Text"
-            label.BackgroundTransparency = 1
-            label.Size = UDim2.new(1, -20, 1, 0)
-            label.Position = UDim2.new(0, 10, 0, 0)
-            label.Font = Enum.Font.Gotham
-            label.TextColor3 = color
-            label.TextSize = 12
-            label.TextXAlignment = Enum.TextXAlignment.Left
-            label.Parent = element
+            -- Static bold title (same as AddParagraph)
+            local titleLabel = Instance.new("TextLabel")
+            titleLabel.Name = "Title"
+            titleLabel.BackgroundTransparency = 1
+            titleLabel.Size = UDim2.new(1, -20, 0, 20)
+            titleLabel.Position = UDim2.new(0, 10, 0, 6)
+            titleLabel.Font = Enum.Font.GothamBold
+            titleLabel.Text = config.Title or ""
+            titleLabel.TextColor3 = Color3.fromRGB(220, 220, 240)
+            titleLabel.TextSize = 14
+            titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+            titleLabel.Parent = element
 
-            -- Set the initial text immediately
-            if config.Callback then
-                label.Text = tostring(config.Callback())
-            else
-                label.Text = config.Text or ""
+            -- Dynamic content text (same position/style as AddParagraph)
+            local contentLabel = Instance.new("TextLabel")
+            contentLabel.Name = "Content"
+            contentLabel.BackgroundTransparency = 1
+            contentLabel.Size = UDim2.new(1, -20, 0, 0)
+            contentLabel.AutomaticSize = Enum.AutomaticSize.Y
+            contentLabel.Position = UDim2.new(0, 10, 0, 26)
+            contentLabel.Font = Enum.Font.Gotham
+            contentLabel.TextColor3 = Color3.fromRGB(160, 160, 180)
+            contentLabel.TextSize = 12
+            contentLabel.TextWrapped = true
+            contentLabel.TextXAlignment = Enum.TextXAlignment.Left
+            contentLabel.Parent = element
+
+            -- Helper: safely call the callback and update text
+            local function refresh()
+                if config.Callback then
+                    local ok, result = pcall(config.Callback)
+                    if ok then
+                        contentLabel.Text = tostring(result)
+                    end
+                end
             end
 
-            -- Tick via Heartbeat and update after each interval
+            -- Set initial text immediately
+            refresh()
+
+            -- Tick via Heartbeat; update every `interval` seconds
             local elapsed = 0
             local connection
             connection = RunService.Heartbeat:Connect(function(dt)
                 elapsed = elapsed + dt
                 if elapsed >= interval then
                     elapsed = 0
-                    if config.Callback then
-                        label.Text = tostring(config.Callback())
-                    end
+                    refresh()
                 end
             end)
 
-            -- Clean up when the element is removed
+            -- Disconnect when the element is removed
             element.Destroying:Connect(function()
                 if connection then
                     connection:Disconnect()
@@ -801,7 +819,7 @@ end)
                 end
             end)
 
-            return label
+            return contentLabel
         end
 
         function Tab:AddTextbox(config)
