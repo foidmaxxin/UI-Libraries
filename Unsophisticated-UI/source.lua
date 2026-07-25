@@ -753,70 +753,74 @@ end)
 
         function Tab:AddUpdateLabel(config)
             local interval = config.Interval or 1
+            local hasTitle = config.Title ~= nil and config.Title ~= ""
 
-            -- Matches AddParagraph layout: auto-resizes with content
-            local element = CreateElement("UpdateLabel", 60)
+            -- Create with 0 height so AutomaticSize handles the full height calculation
+            local element = CreateElement("UpdateLabel", 0)
             element.AutomaticSize = Enum.AutomaticSize.Y
             element.LayoutOrder = nextOrder()
             element.Parent = TabContent
 
-            -- Static bold title (same as AddParagraph)
-            local titleLabel = Instance.new("TextLabel")
-            titleLabel.Name = "Title"
-            titleLabel.BackgroundTransparency = 1
-            titleLabel.Size = UDim2.new(1, -20, 0, 20)
-            titleLabel.Position = UDim2.new(0, 10, 0, 6)
-            titleLabel.Font = Enum.Font.GothamBold
-            titleLabel.Text = config.Title or ""
-            titleLabel.TextColor3 = Color3.fromRGB(220, 220, 240)
-            titleLabel.TextSize = 14
-            titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-            titleLabel.Parent = element
+            -- Use UIListLayout + UIPadding for clean dynamic stacking
+            local padding = Instance.new("UIPadding")
+            padding.PaddingTop = UDim.new(0, 10)
+            padding.PaddingBottom = UDim.new(0, 10)
+            padding.PaddingLeft = UDim.new(0, 10)
+            padding.PaddingRight = UDim.new(0, 10)
+            padding.Parent = element
 
-            -- Dynamic content text (same position/style as AddParagraph)
+            local layout = Instance.new("UIListLayout")
+            layout.SortOrder = Enum.SortOrder.LayoutOrder
+            layout.Padding = UDim.new(0, 6)
+            layout.Parent = element
+
+            if hasTitle then
+                local titleLabel = Instance.new("TextLabel")
+                titleLabel.Name = "Title"
+                titleLabel.BackgroundTransparency = 1
+                titleLabel.Size = UDim2.new(1, 0, 0, 0)
+                titleLabel.AutomaticSize = Enum.AutomaticSize.Y
+                titleLabel.Font = Enum.Font.GothamBold
+                titleLabel.Text = config.Title
+                titleLabel.TextColor3 = Color3.fromRGB(220, 220, 240)
+                titleLabel.TextSize = 14
+                titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+                titleLabel.TextWrapped = true
+                titleLabel.LayoutOrder = 1
+                titleLabel.Parent = element
+            end
+
             local contentLabel = Instance.new("TextLabel")
             contentLabel.Name = "Content"
             contentLabel.BackgroundTransparency = 1
-            contentLabel.Size = UDim2.new(1, -20, 0, 0)
+            contentLabel.Size = UDim2.new(1, 0, 0, 0)
             contentLabel.AutomaticSize = Enum.AutomaticSize.Y
-            contentLabel.Position = UDim2.new(0, 10, 0, 26)
             contentLabel.Font = Enum.Font.Gotham
             contentLabel.TextColor3 = Color3.fromRGB(160, 160, 180)
             contentLabel.TextSize = 12
             contentLabel.TextWrapped = true
             contentLabel.TextXAlignment = Enum.TextXAlignment.Left
-            contentLabel.Text = ""  -- prevent Roblox's default "Label" from flashing
+            contentLabel.Text = ""
+            contentLabel.LayoutOrder = 2
             contentLabel.Parent = element
 
-            -- Helper: safely call the callback and update text
-            local function refresh()
-                if config.Callback then
-                    local ok, result = pcall(config.Callback)
-                    if ok then
-                        contentLabel.Text = tostring(result)
-                    end
-                end
-            end
-
-            -- Set initial text immediately
-            refresh()
-
-            -- Tick via Heartbeat; update every `interval` seconds
-            local elapsed = 0
-            local connection
-            connection = RunService.Heartbeat:Connect(function(dt)
-                elapsed = elapsed + dt
-                if elapsed >= interval then
-                    elapsed = 0
-                    refresh()
-                end
+            -- Same pattern as CreateInfoTab: spawn a loop, stop when element destroyed
+            local running = true
+            element.Destroying:Connect(function()
+                running = false
             end)
 
-            -- Disconnect when the element is removed
-            element.Destroying:Connect(function()
-                if connection then
-                    connection:Disconnect()
-                    connection = nil
+            task.spawn(function()
+                while running do
+                    if config.Callback then
+                        local success, result = pcall(config.Callback)
+                        if success then
+                            contentLabel.Text = tostring(result)
+                        else
+                            warn("AddUpdateLabel Error:", result)
+                        end
+                    end
+                    task.wait(interval)
                 end
             end)
 
