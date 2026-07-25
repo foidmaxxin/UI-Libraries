@@ -785,6 +785,7 @@ end)
             contentLabel.TextSize = 12
             contentLabel.TextWrapped = true
             contentLabel.TextXAlignment = Enum.TextXAlignment.Left
+            contentLabel.Text = ""  -- prevent Roblox's default "Label" from flashing
             contentLabel.Parent = element
 
             -- Helper: safely call the callback and update text
