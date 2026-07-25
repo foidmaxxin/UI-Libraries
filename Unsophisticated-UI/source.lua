@@ -751,6 +751,59 @@ end)
             return label
         end
 
+        function Tab:AddUpdateLabel(config)
+            local style = config.Style or 1
+            local color = style == 1 and Color3.fromRGB(200, 200, 220)
+                or (style == 2 and Color3.fromRGB(100, 150, 255)
+                or Color3.fromRGB(255, 150, 150))
+            local interval = config.Interval or 1
+
+            local element = CreateElement("UpdateLabel", 20)
+            element.LayoutOrder = nextOrder()
+            element.Parent = TabContent
+
+            local label = Instance.new("TextLabel")
+            label.Name = "Text"
+            label.BackgroundTransparency = 1
+            label.Size = UDim2.new(1, -20, 1, 0)
+            label.Position = UDim2.new(0, 10, 0, 0)
+            label.Font = Enum.Font.Gotham
+            label.TextColor3 = color
+            label.TextSize = 12
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.Parent = element
+
+            -- Set the initial text immediately
+            if config.Callback then
+                label.Text = tostring(config.Callback())
+            else
+                label.Text = config.Text or ""
+            end
+
+            -- Tick via Heartbeat and update after each interval
+            local elapsed = 0
+            local connection
+            connection = RunService.Heartbeat:Connect(function(dt)
+                elapsed = elapsed + dt
+                if elapsed >= interval then
+                    elapsed = 0
+                    if config.Callback then
+                        label.Text = tostring(config.Callback())
+                    end
+                end
+            end)
+
+            -- Clean up when the element is removed
+            element.Destroying:Connect(function()
+                if connection then
+                    connection:Disconnect()
+                    connection = nil
+                end
+            end)
+
+            return label
+        end
+
         function Tab:AddTextbox(config)
             local element = CreateElement("Textbox", 40)
             element.LayoutOrder = nextOrder()
